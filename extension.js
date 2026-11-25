@@ -221,13 +221,20 @@ class GEWallpaperIndicator extends Button {
 
     _createNotification() {
         // set notifications icon
-        let source = new Source('Google Earth Wallpaper', 'preferences-desktop-wallpaper-symbolic');
+        let source = new Source({
+            title: 'Google Earth Wallpaper',
+            iconName: 'preferences-desktop-wallpaper-symbolic',
+        });
         main.messageTray.add(source);
         let msg = 'Google Earth Wallpaper';
         let details = this.explanation + '\n' + Utils.friendly_coordinates(this.lat, this.lon) + '\n' + this.copyright;
-        let notification = new Notification(source, msg, details);
-        notification.setTransient(this._settings.get_boolean('transient'));
-        source.showNotification(notification);
+        let notification = new Notification({
+            source: source,
+            title: msg,
+            body: details,
+            isTransient: this._settings.get_boolean('transient'),
+        });
+        source.addNotification(notification);
     }
 
     _wrapLabelItem(menuItem) {
