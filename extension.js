@@ -48,7 +48,7 @@ function doSetBackground(uri, schema) {
     let gsettings = new Gio.Settings({ schema: schema });
     gsettings.set_string('picture-uri', 'file://' + uri);
     try {
-        gsettings.set_string('picture-uri-dark', uri);
+        gsettings.set_string('picture-uri-dark', 'file://' + uri);
     }
     catch (e) {
         log("unable to set dark background for : " + e);
