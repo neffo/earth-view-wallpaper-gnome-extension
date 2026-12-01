@@ -163,8 +163,11 @@ class GEWallpaperIndicator extends Button {
         this.refreshItem.connect('activate', this._refresh.bind(this));
         this.settingsItem.connect('activate', this._openPrefs.bind(this));
 
-        // update menu when user clicks button
-        this.connect('button-press-event', this._updateMenu.bind(this));
+        // update menu is opened
+        this.menu.connect('open-state-changed', (menu, open) => {
+            if (open)
+                this._updateMenu();
+        });
     }
 
     _open_link() {
