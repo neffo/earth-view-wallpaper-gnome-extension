@@ -20,7 +20,7 @@ import GObject from 'gi://GObject';
 import * as main from 'resource:///org/gnome/shell/ui/main.js';
 import { Button } from 'resource:///org/gnome/shell/ui/panelMenu.js';
 import { PopupMenuItem, PopupSeparatorMenuItem, PopupSwitchMenuItem } from 'resource:///org/gnome/shell/ui/popupMenu.js';
-import { Notification, Source } from 'resource:///org/gnome/shell/ui/messageTray.js';
+import * as MessageTray from 'resource:///org/gnome/shell/ui/messageTray.js';
 import { spawn } from 'resource:///org/gnome/shell/misc/util.js';
 
 import { PACKAGE_VERSION } from 'resource:///org/gnome/shell/misc/config.js'
@@ -39,9 +39,9 @@ const providerNames = ['Google Earth', 'Google Maps', 'Bing Maps', 'OpenStreetMa
 
 let googleearthWallpaperIndicator=null;
 
-function log(msg) {
+function ge_log(msg) {
     if (googleearthWallpaperIndicator==null || googleearthWallpaperIndicator._settings.get_boolean('debug-logging'))
-        print("GEWallpaper extension: " + msg); // disable to keep the noise down in journal
+        console.log("GEWallpaper extension: " + msg); // disable to keep the noise down in journal
 }
 
 function doSetBackground(uri, schema) {
@@ -51,7 +51,7 @@ function doSetBackground(uri, schema) {
         gsettings.set_string('picture-uri-dark', 'file://' + uri);
     }
     catch (e) {
-        log("unable to set dark background for : " + e);
+        ge_log("unable to set dark background for : " + e);
     }
     Gio.Settings.sync();
     gsettings.apply();
@@ -142,7 +142,7 @@ class GEWallpaperIndicator extends Button {
             this._restorePreviousState();
         }
         else {
-            log("no previous state to restore... (first run?)");
+            ge_log("no previous state to restore... (first run?)");
             this._restartTimeout(60); // wait 60 seconds before performing refresh
         }
     }
@@ -179,7 +179,7 @@ class GEWallpaperIndicator extends Button {
     }
 
     _restorePreviousState() {
-        log("restoring previous state...");
+        ge_log("restoring previous state...");
         this.title = _("Google Earth Wallpaper");
         let imagedata = this._settings.get_string('image-details').split('|');
         if (imagedata.length > 0) {
@@ -195,7 +195,7 @@ class GEWallpaperIndicator extends Button {
         let timezone = GLib.TimeZone.new_local();
         let unixtime = GLib.DateTime.new_now(timezone).to_unix();
         let seconds = this._settings.get_int('next-refresh') - unixtime;
-        log(" image: " + this.filename + " explanation: " + this.explanation + "\n next refresh in: " + seconds + " seconds");
+        ge_log(" image: " + this.filename + " explanation: " + this.explanation + "\n next refresh in: " + seconds + " seconds");
         this._updateProviderLink();
         this._setBackground();
         this._restartTimeout(seconds < 60 ? 60 : seconds); // never refresh early than 60 seconds after startup
@@ -223,21 +223,17 @@ class GEWallpaperIndicator extends Button {
     }
 
     _createNotification() {
-        // set notifications icon
-        let source = new Source({
-            title: 'Google Earth Wallpaper',
-            iconName: 'preferences-desktop-wallpaper-symbolic',
-        });
-        main.messageTray.add(source);
+        let systemSource = MessageTray.getSystemSource();
         let msg = 'Google Earth Wallpaper';
         let details = this.explanation + '\n' + Utils.friendly_coordinates(this.lat, this.lon) + '\n' + this.copyright;
-        let notification = new Notification({
-            source: source,
+        let notification = new MessageTray.Notification({
+            source: systemSource,
             title: msg,
             body: details,
             isTransient: this._settings.get_boolean('transient'),
         });
-        source.addNotification(notification);
+        systemSource.addNotification(notification);
+        ge_log('_createNotification: '+msg+' details: '+details);
     }
 
     _wrapLabelItem(menuItem) {
@@ -318,7 +314,7 @@ class GEWallpaperIndicator extends Button {
         let localTime = GLib.DateTime.new_now(timezone).add_seconds(seconds);
         this.refreshdue = localTime;
         this._settings.set_int('next-refresh', localTime.to_unix());
-        log('next check in ' + seconds + ' seconds @ local time ' + localTime.format('%F %X'));
+        ge_log('next check in ' + seconds + ' seconds @ local time ' + localTime.format('%F %X'));
     }
 
     _refresh() {
@@ -329,12 +325,12 @@ class GEWallpaperIndicator extends Button {
         this.refreshDueItem.label.set_text(_('Fetching...'));
 
         // pick random image to fetch
-        log('locations count: ' + Images.imageids.length);
+        ge_log('locations count: ' + Images.imageids.length);
         let imgindex = GLib.random_int_range(0, Images.imageids.length);
 
         // create an http message
         let url = GEjsonURL + Images.imageids[imgindex] + '.json';
-        log("fetching: " + url);
+        ge_log("fetching: " + url);
         let request = Soup.Message.new('GET', url);
         request.request_headers.append('Accept', 'application/json');
 
@@ -344,7 +340,7 @@ class GEWallpaperIndicator extends Button {
                 this.httpSession.send_and_read_async(request, GLib.PRIORITY_DEFAULT, null, this._http_process_message.bind(this));
             }
             catch (error) {
-                log('unable to send libsoup json message ' + error);
+                ge_log('unable to send libsoup json message ' + error);
             }
         }
         else {
@@ -352,7 +348,7 @@ class GEWallpaperIndicator extends Button {
                 this.httpSession.queue_message(request, this._http_process_message.bind(this));
             }
             catch (error) {
-                log('unable to send libsoup json message ' + error);
+                ge_log('unable to send libsoup json message ' + error);
             }
         }
     }
@@ -364,14 +360,14 @@ class GEWallpaperIndicator extends Button {
                 data = Utils.Bytes.decode(this.httpSession.send_and_read_finish(message).get_data());
             }
             else {
-                log("Datatype: " + message.response_headers.get_content_type());
+                ge_log("Datatype: " + message.response_headers.get_content_type());
                 data = message.response_body.data;
             }
-            log("Recieved " + data.length + " bytes");
+            ge_log("Recieved " + data.length + " bytes");
             this._parseData(data);
         }
         catch (error) {
-            log("Network error occured: " + error);
+            ge_log("Network error occured: " + error);
             this._updatePending = false;
             this._restartTimeout(TIMEOUT_SECONDS_ON_HTTP_ERROR);
         }
@@ -425,7 +421,7 @@ class GEWallpaperIndicator extends Button {
                 this._settings.set_string('image-filepath', this.filename);
                 this._delete_previous(prevfile);
             } else {
-                log("Image already downloaded");
+                ge_log("Image already downloaded");
                 this._setBackground();
                 this._updatePending = false;
             }
@@ -440,7 +436,7 @@ class GEWallpaperIndicator extends Button {
             this._settings.set_int('image-id', imagejson.id);
         }
         else {
-            log('refresh failed, no valid image returned');
+            ge_log('refresh failed, no valid image returned');
             this.title = _("No wallpaper available");
             this.explanation = _("Something went wrong...");
             this.filename = "";
@@ -462,13 +458,13 @@ class GEWallpaperIndicator extends Button {
             let oldfile = Gio.file_new_for_path(to_delete);
             if (oldfile.query_exists(null)) {
                 oldfile.delete(null);
-                log("deleted previous file: " + to_delete);
+                ge_log("deleted previous file: " + to_delete);
             }
         }
     }
 
     _export_image(json, file) {
-        log("Exporting to " + file.get_uri());
+        ge_log("Exporting to " + file.get_uri());
 
         // open the Gfile
         let fstream = file.replace(null, false, Gio.FileCreateFlags.NONE, null);
@@ -485,7 +481,7 @@ class GEWallpaperIndicator extends Button {
         let icon_name = this._settings.get_string('icon');
         let gicon = Gio.icon_new_for_string(this._extension.dir.get_child('icons').get_path() + "/" + Utils.icon_list_filename[Utils.icon_list.indexOf(icon_name)] + ".svg");
         this.icon = new St.Icon({ gicon: gicon, style_class: 'system-status-icon' });
-        log('Icon set to : ' + icon_name);
+        ge_log('Icon set to : ' + icon_name);
         this.remove_all_children();
         this.add_child(this.icon);
     }
