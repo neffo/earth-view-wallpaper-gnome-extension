@@ -578,7 +578,7 @@ See the &lt;a href=&quot;https://www.gnu.org/licenses/gpl-3.0.html&quot;&gt;GNU 
                             </child>
                             <child>
                               <object class="GtkLinkButton" id="homepage_link">
-                                <property name="label" translatable="yes">https://github.com/neffo/earth-view-wallpaper-gnome-extension</property>
+                                <property name="label" translatable="no">https://github.com/neffo/earth-view-wallpaper-gnome-extension</property>
                                 <property name="receives_default">1</property>
                                 <property name="halign">center</property>
                                 <property name="uri">https://github.com/neffo/earth-view-wallpaper-gnome-extension</property>
